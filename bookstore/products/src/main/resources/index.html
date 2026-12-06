@@ -21,7 +21,21 @@
   [hidden] { display: none !important; }
   main { padding-block: 3.5rem; }
   main[data-view="cart"] .layout { grid-template-columns: minmax(0, 35rem); }
-  .detail { max-width: 35rem; }
+  .detail { max-width: 42rem; }
+  .detail-intro { margin-top: .65rem; color: #485c56; }
+  .invoice { border-top: .32rem solid #a66b2f; }
+  .receipt-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+  .receipt-ref, .receipt-date { font-size: .88rem; color: #485c56; }
+  .receipt-status { background: #e0ebd6; color: #245143; padding: .2rem .65rem; border-radius: 1rem; font-size: .82rem; font-weight: 700; }
+  .receipt-lines { margin: 1.2rem 0 .85rem; }
+  .receipt-lines div { display: flex; justify-content: space-between; gap: .5rem 1rem; border-top: 1px solid #dfded1; padding: .55rem 0; }
+  .receipt-lines dd { margin: 0; text-align: right; }
+  .receipt-total { font-weight: 750; }
+  .receipt-note { font-size: .88rem; color: #485c56; }
+  .order-item { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: .85rem; align-items: center; margin-top: 1rem; }
+  .order-item img { display: block; width: 4rem; height: 5.25rem; border-radius: .2rem; object-fit: contain; background: #f1eee3; }
+  .order-item h3 { margin: 0; font: 700 1.15rem/1.3 Georgia, serif; }
+  .order-item p { font-size: .92rem; color: #485c56; }
   .detail h1 { font-size: clamp(2.25rem, 6vw, 3.75rem); }
   .detail .card { margin-top: 1.4rem; }
   .detail .card p + p { margin-top: .5rem; }
@@ -87,26 +101,47 @@
         <button id="order" disabled>Place order</button>
         <button class="secondary" id="remove" disabled>Remove book</button>
       </div>
-      <div class="notice">Sample prices. Payments are simulated.</div>
+      <div class="notice">Sample prices. No funds are transferred.</div>
       <div id="message" role="status"></div>
     </section>
   </div>
   <section id="payment-view" class="detail" hidden>
     <h1>Payments</h1>
-    <div class="card">
-      <h2>Demo payment</h2>
-      <p>Checkout simulates a payment. It accepts no card details.</p>
-      <p id="payment-result">No completed payment in this tab yet.</p>
-      <a href="#cart">Go to cart</a>
+    <p class="detail-intro">Your latest invoice appears here after checkout.</p>
+    <div class="card" id="invoice-empty">
+      <h2>No invoice yet</h2>
+      <p><a href="#cart">Go to cart</a></p>
     </div>
+    <article class="card invoice" id="invoice" hidden>
+      <div class="receipt-header">
+        <div><h2>Invoice</h2><p class="receipt-ref" id="invoice-order"></p></div>
+        <span class="receipt-status">✓ Confirmed</span>
+      </div>
+      <dl class="receipt-lines">
+        <div><dt>Book</dt><dd id="invoice-book"></dd></div>
+        <div><dt>Quantity</dt><dd id="invoice-quantity"></dd></div>
+        <div class="receipt-total"><dt>Total</dt><dd id="invoice-total"></dd></div>
+      </dl>
+      <p class="receipt-note">No funds were transferred.</p>
+    </article>
   </section>
   <section id="order-view" class="detail" hidden>
     <h1>Orders</h1>
-    <div class="card">
-      <h2>Last order in this tab</h2>
-      <p id="order-result">No orders placed yet.</p>
-      <a href="#catalog">Browse the catalog</a>
+    <p class="detail-intro">Orders placed from this browser tab.</p>
+    <div class="card" id="orders-empty">
+      <h2>No orders yet</h2>
+      <p><a href="#catalog">Browse the catalog</a></p>
     </div>
+    <div id="order-results"></div>
+    <template id="order-card">
+      <article class="card">
+        <div class="receipt-header"><h2 data-order-number></h2><time class="receipt-date"></time></div>
+        <div class="order-item">
+          <img width="64" height="84" alt="">
+          <div><h3></h3><p data-order-details></p></div>
+        </div>
+      </article>
+    </template>
   </section>
 </main>
 <script>
@@ -119,19 +154,51 @@
   const currency = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD"});
   let books = [];
   let selected = "";
-  const receiptKey = "campus-bookstore.last-order";
-
-  function showReceipt(receipt) {
-    if (!receipt) return;
-    document.querySelector("#order-result").textContent = receipt;
-    document.querySelector("#payment-result").textContent = "The last checkout received demo approval.";
-  }
+  const receiptKey = "campus-bookstore.receipts";
+  let receipts = [];
 
   try {
-    showReceipt(sessionStorage.getItem(receiptKey));
+    receipts = JSON.parse(sessionStorage.getItem(receiptKey) ?? "[]");
   } catch {
-    // The current page can still show the confirmation if storage is unavailable.
+    // Checkout still works when this browser cannot save receipts.
   }
+
+  function orderLabel(receipt) {
+    return "Order #" + receipt.orderNumber;
+  }
+
+  function renderReceipts() {
+    const latest = receipts[0];
+    document.querySelector("#invoice-empty").hidden = Boolean(latest);
+    document.querySelector("#orders-empty").hidden = Boolean(latest);
+    document.querySelector("#invoice").hidden = !latest;
+    if (!latest) return;
+
+    document.querySelector("#invoice-order").textContent = orderLabel(latest);
+    document.querySelector("#invoice-book").textContent = latest.title;
+    document.querySelector("#invoice-quantity").textContent = latest.quantity;
+    document.querySelector("#invoice-total").textContent = currency.format(latest.totalCents / 100);
+
+    const results = document.querySelector("#order-results");
+    const template = document.querySelector("#order-card");
+    results.replaceChildren();
+    for (const receipt of receipts) {
+      const item = template.content.cloneNode(true);
+      item.querySelector("[data-order-number]").textContent = orderLabel(receipt);
+      const time = item.querySelector("time");
+      time.dateTime = receipt.placedAt;
+      time.textContent = new Date(receipt.placedAt).toLocaleString(undefined, {
+        dateStyle: "medium", timeStyle: "short"
+      });
+      item.querySelector("img").src = "/covers/" + receipt.bookId + ".png";
+      item.querySelector("h3").textContent = receipt.title;
+      item.querySelector("[data-order-details]").textContent =
+        "Quantity " + receipt.quantity + " · " + currency.format(receipt.totalCents / 100);
+      results.append(item);
+    }
+  }
+
+  renderReceipts();
 
   function openView() {
     const requested = location.hash;
@@ -211,12 +278,14 @@
   }));
   order.addEventListener("click", () => changeCart(async () => {
     const response = await request("/orders", "POST");
-    const receipt = await response.text();
+    const receipt = await response.json();
+    receipt.title = books.find(({id}) => id === receipt.bookId)?.title ?? receipt.bookId;
+    receipts.unshift(receipt);
     message.dataset.error = "false";
-    message.textContent = receipt;
-    showReceipt(receipt);
+    message.textContent = orderLabel(receipt) + " placed.";
+    renderReceipts();
     try {
-      sessionStorage.setItem(receiptKey, receipt);
+      sessionStorage.setItem(receiptKey, JSON.stringify(receipts));
     } catch {
       // The confirmation remains visible in the current page.
     }

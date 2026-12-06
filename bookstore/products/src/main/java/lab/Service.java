@@ -52,7 +52,8 @@ public final class Service {
                 .build();
         try {
             HttpResponse<String> response = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
-            reply(exchange, response.statusCode(), "text/plain", response.body());
+            String contentType = response.headers().firstValue("Content-Type").orElse("text/plain");
+            reply(exchange, response.statusCode(), contentType.split(";", 2)[0], response.body());
         } catch (IOException error) {
             String service = url.endsWith("/cart") ? "Cart" : "Orders";
             reply(exchange, 503, "text/plain", service + " Service is unavailable. Start it and retry.");

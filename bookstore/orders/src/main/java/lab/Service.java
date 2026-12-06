@@ -10,6 +10,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.Instant;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 public final class Service {
@@ -26,20 +27,25 @@ public final class Service {
 
     private static synchronized void placeOrder(HttpExchange exchange)
             throws IOException, InterruptedException {
+        String id;
+        String price;
         try {
-            String id = call("GET", 8081, "/cart", "");
+            id = call("GET", 8081, "/cart", "");
             if (id.isEmpty()) {
                 reply(exchange, 409, "text/plain", "Add the book to your cart first.");
                 return;
             }
-            String price = call("GET", 8080, "/price?" + id, "");
+            price = call("GET", 8080, "/price?" + id, "");
             call("POST", 8083, "/payments", price);
             call("DELETE", 8081, "/cart", id);
         } catch (IOException error) {
             reply(exchange, 503, "text/plain", error.getMessage());
             return;
         }
-        reply(exchange, 201, "text/plain", "Order " + nextOrder++ + " placed. Demo payment approved.");
+        String receipt = """
+                {"orderNumber":%d,"bookId":"%s","quantity":1,"totalCents":%s,"placedAt":"%s"}
+                """.formatted(nextOrder++, id, price, Instant.now());
+        reply(exchange, 201, "application/json", receipt);
     }
 
     private static String call(String method, int port, String path, String body)
