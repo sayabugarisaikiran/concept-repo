@@ -5,7 +5,7 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 public final class Service {
@@ -17,7 +17,7 @@ public final class Service {
         System.out.println("Cart Service is listening on port 8081");
     }
 
-    private static final AtomicBoolean IN_CART = new AtomicBoolean();
+    private static final AtomicReference<String> IN_CART = new AtomicReference<>("");
 
     private static void handle(HttpExchange exchange) throws IOException {
         try (exchange) {
@@ -34,14 +34,24 @@ public final class Service {
         switch (exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath()) {
             case "GET /health" -> reply(exchange, 200, "text/plain", "UP");
 
-            case "GET /cart" -> reply(exchange, 200, "text/plain", IN_CART.get() ? "1" : "0");
+            case "GET /cart" -> reply(exchange, 200, "text/plain", IN_CART.get());
             case "PUT /cart" -> {
-                IN_CART.set(true);
-                reply(exchange, 200, "text/plain", "1");
+                String id = new String(exchange.getRequestBody().readNBytes(64), UTF_8);
+                if (!id.matches("[a-z-]{1,63}")) {
+                    reply(exchange, 400, "text/plain", "Expected a book ID.");
+                    return;
+                }
+                IN_CART.set(id);
+                reply(exchange, 200, "text/plain", id);
             }
             case "DELETE /cart" -> {
-                IN_CART.set(false);
-                reply(exchange, 200, "text/plain", "0");
+                String ordered = new String(exchange.getRequestBody().readNBytes(64), UTF_8);
+                if (ordered.isEmpty()) {
+                    IN_CART.set("");
+                } else {
+                    IN_CART.updateAndGet(current -> current.equals(ordered) ? "" : current);
+                }
+                reply(exchange, 200, "text/plain", IN_CART.get());
             }
             default -> reply(exchange, 404, "text/plain", "Route not found");
         }

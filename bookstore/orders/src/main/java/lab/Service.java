@@ -27,13 +27,14 @@ public final class Service {
     private static synchronized void placeOrder(HttpExchange exchange)
             throws IOException, InterruptedException {
         try {
-            if (!call("GET", 8081, "/cart", "").equals("1")) {
+            String id = call("GET", 8081, "/cart", "");
+            if (id.isEmpty()) {
                 reply(exchange, 409, "text/plain", "Add the book to your cart first.");
                 return;
             }
-            String price = call("GET", 8080, "/price", "");
+            String price = call("GET", 8080, "/price?" + id, "");
             call("POST", 8083, "/payments", price);
-            call("DELETE", 8081, "/cart", "");
+            call("DELETE", 8081, "/cart", id);
         } catch (IOException error) {
             reply(exchange, 503, "text/plain", error.getMessage());
             return;

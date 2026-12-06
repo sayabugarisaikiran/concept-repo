@@ -5,6 +5,8 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.util.concurrent.Executors;
+import java.util.Arrays;
+import java.util.stream.Collectors;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -21,14 +23,32 @@ public final class Service {
         System.out.println("Products Service is listening on port 8080");
     }
 
-    private static final int PRICE_CENTS = 1200;
+    private record Book(String id, String title, String author, int priceCents) {
+        String json() {
+            return """
+                    {"id":"%s","title":"%s","author":"%s","priceCents":%d}
+                    """.formatted(id, title, author, priceCents).strip();
+        }
+    }
+
+    private static final Book[] CATALOG = {
+        new Book("phoenix-project", "The Phoenix Project", "Gene Kim, Kevin Behr, and George Spafford", 1200),
+        new Book("unicorn-project", "The Unicorn Project", "Gene Kim", 1400),
+        new Book("devops-handbook", "The DevOps Handbook (Second Edition)", "Gene Kim, Jez Humble, Patrick Debois, and John Willis", 1800),
+        new Book("devops-for-dummies", "DevOps For Dummies", "Emily Freeman", 1100),
+        new Book("real-world-devops", "Real-World DevOps Practices", "B. Thangaraju", 1600)
+    };
+
+    private static Book findBook(String id) {
+        return Arrays.stream(CATALOG).filter(book -> book.id().equals(id)).findFirst().orElse(null);
+    }
     private static final HttpClient CLIENT = HttpClient.newHttpClient();
 
-    private static void forward(HttpExchange exchange, String url)
+    private static void forward(HttpExchange exchange, String url, String body)
             throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                 .timeout(Duration.ofSeconds(6))
-                .method(exchange.getRequestMethod(), HttpRequest.BodyPublishers.noBody())
+                .method(exchange.getRequestMethod(), HttpRequest.BodyPublishers.ofString(body))
                 .build();
         try {
             HttpResponse<String> response = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
@@ -61,12 +81,34 @@ public final class Service {
                 }
             }
             case "GET /products" -> reply(exchange, 200, "application/json",
-                    "{\"title\":\"The Little Book of Builds\",\"priceCents\":" + PRICE_CENTS + "}");
-            case "GET /price" -> reply(exchange, 200, "text/plain", Integer.toString(PRICE_CENTS));
-            case "GET /cart", "PUT /cart", "DELETE /cart" ->
-                    forward(exchange, "http://127.0.0.1:8081/cart");
-            case "POST /orders" -> forward(exchange, "http://127.0.0.1:8082/orders");
-            default -> reply(exchange, 404, "text/plain", "Route not found");
+                    Arrays.stream(CATALOG).map(Book::json).collect(Collectors.joining(",", "[", "]")));
+            case "GET /price" -> {
+                Book book = findBook(exchange.getRequestURI().getQuery());
+                if (book == null) reply(exchange, 404, "text/plain", "Book not found");
+                else reply(exchange, 200, "text/plain", Integer.toString(book.priceCents()));
+            }
+            case "PUT /cart" -> {
+                String id = new String(exchange.getRequestBody().readNBytes(64), UTF_8);
+                if (findBook(id) == null) reply(exchange, 404, "text/plain", "Book not found");
+                else forward(exchange, "http://127.0.0.1:8081/cart", id);
+            }
+            case "GET /cart", "DELETE /cart" -> forward(exchange, "http://127.0.0.1:8081/cart", "");
+            case "POST /orders" -> forward(exchange, "http://127.0.0.1:8082/orders", "");
+            default -> {
+                String path = exchange.getRequestURI().getPath();
+                if ("GET".equals(exchange.getRequestMethod()) && path.matches("/covers/[a-z-]+[.]png")) {
+                    try (var cover = Service.class.getResourceAsStream(path)) {
+                        if (cover != null) {
+                            byte[] bytes = cover.readAllBytes();
+                            exchange.getResponseHeaders().set("Content-Type", "image/png");
+                            exchange.sendResponseHeaders(200, bytes.length);
+                            exchange.getResponseBody().write(bytes);
+                            return;
+                        }
+                    }
+                }
+                reply(exchange, 404, "text/plain", "Route not found");
+            }
         }
     }
 

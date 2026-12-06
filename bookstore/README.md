@@ -1,10 +1,10 @@
 # Campus Bookstore
 
-A Java 21 lab with four standalone Maven projects. Start with one book, add it to the cart, then place an order with a simulated payment. The cart is shared by users of this lab instance and resets when its process stops.
+A Java 21 lab with four standalone Maven projects. Choose from five DevOps books, add one to the cart, then place an order with a simulated payment. Prices are sample values. The cart is shared by users of this lab instance and resets when its process stops.
 
 | Service | Port | Responsibility |
 |---|---:|---|
-| Products | 8080 | Serves the welcome page and the book catalog |
+| Products | 8080 | Serves the welcome page and the five-book catalog and cover images |
 | Cart | 8081 | Holds the selected book in memory |
 | Orders | 8082 | Checks the cart, looks up the price, requests a demo payment, and clears the cart |
 | Payment | 8083 | Approves a positive demo amount without handling real payment information |
@@ -37,7 +37,7 @@ Open port 8080 in the browser. In iximiuz Labs, forward port 8080. Run all four 
 
 ## Classroom demo
 
-1. Add the book and stop Payment in its terminal with Ctrl+C.
+1. Add any book and stop Payment in its terminal with Ctrl+C.
 2. Select **Place order**. The page reports that Payment is unavailable and keeps the book in the cart.
 3. Start Payment again and select **Place order**. The order succeeds and the cart clears.
 
