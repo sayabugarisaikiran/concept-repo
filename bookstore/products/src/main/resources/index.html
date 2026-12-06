@@ -26,8 +26,29 @@
   .receipt-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
   .receipt-header h2, .receipt-ref { overflow-wrap: anywhere; }
   .cart-total { font-weight: 750; margin-block: 1rem; }
-  #cart-items .order-item + .order-item { border-top: 1px solid #dfded1; padding-top: .8rem; }
-  .cart-remove { margin-top: .4rem; }
+  #cart-view { max-width: 60rem; }
+  .cart-column-labels { display: flex; justify-content: space-between; gap: 1rem; padding-block: .85rem .45rem; color: #485c56; font-size: .85rem; }
+  .cart-line { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) auto; gap: 1.25rem; align-items: start; border-top: 1px solid #dfded1; padding-block: 1.2rem; }
+  .cart-cover { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: contain; border-radius: .25rem; background: #f1eee3; }
+  .cart-line h3 { margin: 0; font: 700 clamp(1.1rem, 2.5vw, 1.48rem)/1.2 Georgia, serif; }
+  .cart-line .author { margin: .3rem 0 .75rem; }
+  .line-price { text-align: end; white-space: nowrap; }
+  .line-price strong { display: block; font-size: 1.12rem; }
+  .line-price small { color: #485c56; }
+  .line-actions { display: flex; flex-wrap: wrap; gap: .5rem .9rem; align-items: center; }
+  .quantity { display: inline-flex; align-items: center; border: 1px solid #8da594; border-radius: .5rem; overflow: hidden; color: #164b40; }
+  .quantity button { min-width: 2.45rem; min-height: 2.45rem; padding: 0; background: #edf2e6; color: inherit; border: 0; border-radius: 0; font-size: 1.12rem; }
+  .quantity button:focus-visible { outline-offset: -3px; }
+  .quantity span { min-width: 2rem; text-align: center; font-variant-numeric: tabular-nums; }
+  .cart-remove { background: transparent; color: #164b40; text-decoration: underline; text-underline-offset: .18em; border: 0; padding: .25rem 0; }
+  .cart-footer { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; border-top: 1px solid #dfded1; padding-top: .85rem; }
+  .checkout .cart-total { margin: 0; }
+  @media (max-width: 520px) {
+    .cart-line { grid-template-columns: 4.25rem minmax(0, 1fr); gap: .65rem .9rem; }
+    .cart-cover { grid-row: span 2; }
+    .line-price { grid-column: 2; text-align: start; }
+    .line-price strong { display: inline; margin-inline-end: .45rem; }
+  }
   #catalog-message:empty { display: none; }
   .receipt-ref, .receipt-date { font-size: .88rem; color: #485c56; }
   .receipt-status { background: #e0ebd6; color: #245143; padding: .2rem .65rem; border-radius: 1rem; font-size: .82rem; font-weight: 700; }
@@ -98,19 +119,32 @@
     </article>
   </template>
   <section class="detail" id="cart-view" hidden>
-    <h1>Your cart</h1>
+    <h1>Shopping cart</h1>
     <div class="card checkout">
       <p id="cart-summary">Checking cart…</p>
+      <div class="cart-column-labels" id="cart-column-labels" hidden><span>Book</span><span>Price</span></div>
       <div id="cart-items"></div>
       <template id="cart-item">
-        <div class="order-item">
-          <img width="64" height="84" alt="">
-          <div><h3></h3><p data-line-details></p><button type="button" class="secondary cart-remove">Remove</button></div>
-        </div>
+        <article class="cart-line">
+          <img class="cart-cover" width="104" height="139" alt="">
+          <div>
+            <h3></h3>
+            <p class="author"></p>
+            <div class="line-actions">
+              <div class="quantity" role="group" aria-label="Quantity">
+                <button type="button" data-method="PATCH">−</button>
+                <span data-quantity></span>
+                <button type="button" data-method="POST">+</button>
+              </div>
+              <button type="button" class="cart-remove" data-method="DELETE">Remove</button>
+            </div>
+          </div>
+          <div class="line-price"><strong></strong><small></small></div>
+        </article>
       </template>
       <div id="checkout-controls" hidden>
-        <p class="cart-total" id="cart-total"></p>
-        <div class="actions">
+        <div class="cart-footer">
+          <p class="cart-total" id="cart-total"></p>
           <button id="order" disabled>Place order</button>
         </div>
         <div class="notice">Sample prices. No funds are transferred.</div>
@@ -273,7 +307,7 @@
     return snapshot.split("\n").filter(Boolean).map((line) => {
       const [bookId, quantity] = line.split("=");
       const book = books.find(({id}) => id === bookId);
-      return {bookId, title: book.title, quantity: Number(quantity), unitCents: book.priceCents};
+      return {bookId, title: book.title, author: book.author, quantity: Number(quantity), unitCents: book.priceCents};
     });
   }
 
@@ -285,25 +319,40 @@
     count.setAttribute("aria-label", quantity === 1 ? "1 book" : quantity + " books");
     cart.textContent = quantity === 0 ? "Your cart is empty." : quantity === 1 ? "1 book" : quantity + " books";
     document.querySelector("#checkout-controls").hidden = quantity === 0;
+    document.querySelector("#cart-column-labels").hidden = quantity === 0;
     document.querySelector("#browse-books").hidden = quantity > 0;
-    document.querySelector("#cart-total").textContent = "Total " + currency.format(total / 100);
+    document.querySelector("#cart-total").textContent = "Subtotal " + currency.format(total / 100);
     order.disabled = quantity === 0;
     catalog.querySelectorAll("button").forEach((button) => button.disabled = false);
 
     cartItems.replaceChildren();
     for (const book of selected) {
       const line = document.querySelector("#cart-item").content.cloneNode(true);
-      fillBookLine(line, book);
-      const button = line.querySelector("button");
-      button.setAttribute("aria-label", "Remove " + book.title);
-      button.addEventListener("click", () => changeCart(async () => {
-        selected = await readCart("DELETE", book.bookId);
-      }));
+      line.querySelector("img").src = "/covers/" + book.bookId + ".png";
+      line.querySelector("h3").textContent = book.title;
+      line.querySelector(".author").textContent = book.author;
+      line.querySelector("[data-quantity]").textContent = book.quantity;
+      line.querySelector(".line-price strong").textContent = currency.format(book.quantity * book.unitCents / 100);
+      line.querySelector(".line-price small").textContent =
+        book.quantity > 1 ? currency.format(book.unitCents / 100) + " each" : "";
+
+      const labels = {PATCH: "Decrease quantity of ", POST: "Increase quantity of ", DELETE: "Remove "};
+      for (const button of line.querySelectorAll("button")) {
+        const method = button.dataset.method;
+        button.dataset.book = book.bookId;
+        button.disabled = method === "POST" && book.quantity >= 99;
+        button.setAttribute("aria-label", labels[method] + book.title);
+        button.addEventListener("click", () => changeCart(async () => {
+          selected = await readCart(method, book.bookId);
+        }));
+      }
       cartItems.append(line);
     }
   }
 
   async function changeCart(action) {
+    const focused = document.activeElement;
+    const restoreFocus = cartItems.contains(focused);
     order.disabled = true;
     for (const button of [...catalog.querySelectorAll("button"), ...cartItems.querySelectorAll("button")]) {
       button.disabled = true;
@@ -318,6 +367,12 @@
       catalogMessage.textContent = error.message;
     } finally {
       showCart();
+      if (restoreFocus && !document.querySelector("#cart-view").hidden && document.activeElement === document.body) {
+        const buttons = [...cartItems.querySelectorAll("button:not(:disabled)")];
+        const replacement = buttons.find((button) =>
+          button.dataset.book === focused.dataset.book && button.dataset.method === focused.dataset.method);
+        (replacement ?? buttons[0] ?? document.querySelector("#browse-books")).focus();
+      }
     }
   }
 

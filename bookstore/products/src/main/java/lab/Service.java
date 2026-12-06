@@ -88,7 +88,7 @@ public final class Service {
                 if (book == null) reply(exchange, 404, "text/plain", "Book not found");
                 else reply(exchange, 200, "text/plain", Integer.toString(book.priceCents()));
             }
-            case "POST /cart", "DELETE /cart" -> {
+            case "POST /cart", "PATCH /cart", "DELETE /cart" -> {
                 String id = new String(exchange.getRequestBody().readNBytes(64), UTF_8);
                 if (findBook(id) == null) reply(exchange, 404, "text/plain", "Book not found");
                 else forward(exchange, "http://127.0.0.1:8081/cart", id);
