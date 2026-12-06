@@ -1,5 +1,7 @@
 # Campus Bookstore
 
+[Run the React storefront](frontend/README.md) after starting the Java services.
+
 A Java 21 lab with four standalone Maven projects. Choose from five DevOps books, add books to the cart, then place an order with a simulated payment. Prices are sample values. The cart is shared by users of this lab instance and resets when its process stops.
 
 | Service | Port | Responsibility |
