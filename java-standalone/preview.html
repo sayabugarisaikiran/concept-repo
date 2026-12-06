@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Java Standalone | DevOps Lab Preview</title>
+  <style>
+    html { color-scheme: dark; background: #090f19; }
+    body { margin: 0; padding: clamp(10px, 3vw, 36px); }
+    main { width: min(100%, 1000px); margin-inline: auto; }
+  </style>
+</head>
+<body>
+<main>
+<section id="java-standalone-preview" aria-label="Java Standalone control center">
+  <header class="lab-header">
+    <div class="lab-id"><span class="lab-mark" aria-hidden="true">&gt;_</span><span>DevOps Lab</span></div>
+    <span class="lab-preview">Preview · sample data</span>
+  </header>
+  <div class="lab-content">
+    <div class="lab-hero">
+      <div>
+        <h1>Java Standalone</h1>
+        <p>Build identity, HTTP checks, and JVM diagnostics.</p>
+      </div>
+      <div class="lab-port"><span aria-hidden="true"></span> HTTP listener <code>:8080</code></div>
+    </div>
+
+    <div class="lab-tabs" role="tablist" aria-label="Lab views">
+      <button type="button" role="tab" id="standalone-tab-overview" aria-controls="standalone-overview" aria-selected="true">Overview</button>
+      <button type="button" role="tab" id="standalone-tab-api" aria-controls="standalone-api" aria-selected="false">API &amp; Smoke Tests</button>
+      <button type="button" role="tab" id="standalone-tab-runtime" aria-controls="standalone-runtime" aria-selected="false">Runtime &amp; JVM</button>
+    </div>
+
+    <section class="lab-view" id="standalone-overview" role="tabpanel" aria-labelledby="standalone-tab-overview">
+      <div class="lab-overview">
+        <article class="lab-panel">
+          <h2>Build identity</h2>
+          <dl class="lab-kv">
+            <div><dt>Artifact</dt><dd><code>java-standalone-1.0.0.jar</code></dd></div>
+            <div><dt>App version</dt><dd><code>1.0.0</code></dd></div>
+            <div><dt>Runtime mode</dt><dd>Standalone JAR</dd></div>
+            <div><dt>Java release</dt><dd>21</dd></div>
+          </dl>
+        </article>
+        <article class="lab-panel">
+          <h2>HTTP endpoints</h2>
+          <div class="lab-links">
+            <button type="button" data-open-endpoint="health"><span class="lab-method">GET</span><code>/health</code><span class="lab-endpoint-caption">Service health</span><span class="lab-arrow" aria-hidden="true">↗</span></button>
+            <button type="button" data-open-endpoint="info"><span class="lab-method">GET</span><code>/api/info</code><span class="lab-endpoint-caption">Build and runtime identity</span><span class="lab-arrow" aria-hidden="true">↗</span></button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="lab-view" id="standalone-api" role="tabpanel" aria-labelledby="standalone-tab-api" hidden>
+      <article class="lab-panel">
+        <div class="lab-panel-heading">
+          <div><h2>Endpoint inspector</h2><p>Choose a route to inspect its example response.</p></div>
+          <button class="lab-action" type="button" data-run>Run check</button>
+        </div>
+        <div class="lab-endpoint-controls" role="group" aria-label="Endpoints">
+          <button type="button" data-endpoint="health" aria-pressed="true">GET /health</button>
+          <button type="button" data-endpoint="info" aria-pressed="false">GET /api/info</button>
+        </div>
+        <div class="lab-response">
+          <div class="lab-response-heading" aria-live="polite">
+            <span>JSON response</span>
+            <span class="lab-response-code" data-result>200 OK · Sample response</span>
+          </div>
+          <pre><code data-json>{
+  "status": "UP"
+}</code></pre>
+        </div>
+      </article>
+    </section>
+
+    <section class="lab-view" id="standalone-runtime" role="tabpanel" aria-labelledby="standalone-tab-runtime" hidden>
+      <article class="lab-panel">
+        <div class="lab-panel-heading">
+          <div><h2>JVM snapshot</h2><p data-snapshot>Sample 1 of 3</p></div>
+          <button class="lab-action" type="button" data-refresh>Refresh sample</button>
+        </div>
+        <div class="lab-heap" aria-live="polite">
+          <div><span>Heap memory</span><strong data-heap-value>64 MiB</strong><span> of 512 MiB</span></div>
+          <progress max="512" value="64" aria-label="Heap memory used in MiB" data-heap></progress>
+        </div>
+        <dl class="lab-kv">
+          <div><dt>Java version</dt><dd>Java 21</dd></div>
+          <div><dt>Uptime</dt><dd><code data-uptime>00:04:12</code></dd></div>
+          <div><dt>Available processors</dt><dd>2</dd></div>
+          <div><dt>Live threads</dt><dd data-threads>14</dd></div>
+          <div><dt>Host OS / architecture</dt><dd>Linux / amd64</dd></div>
+        </dl>
+      </article>
+    </section>
+  </div>
+</section>
+<style>
+  #java-standalone-preview {
+    color-scheme: light dark;
+    --lab-page: light-dark(#f3f6fa, #0e1623);
+    --lab-panel: light-dark(#ffffff, #151f2d);
+    --lab-code: light-dark(#eaf0f7, #0c1420);
+    --lab-text: light-dark(#142438, #edf5ff);
+    --lab-muted: light-dark(#475a71, #a7b6c9);
+    --lab-border: light-dark(#d4dfea, #304059);
+    --lab-link: light-dark(#045394, #a3dcff);
+    --lab-action: light-dark(#10578b, #b3e4fd);
+    --lab-action-text: light-dark(#ffffff, #102131);
+    --lab-good: light-dark(#176749, #90e4b6);
+    --lab-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+    color: var(--lab-text);
+    background: var(--lab-page);
+    border: 1px solid var(--lab-border);
+    border-radius: 14px;
+    overflow: hidden;
+    font: 15px/1.5 system-ui, sans-serif;
+    text-align: left;
+  }
+
+  #java-standalone-preview *, #java-standalone-preview *::before { box-sizing: border-box; }
+  #java-standalone-preview [hidden] { display: none; }
+  #java-standalone-preview h1, #java-standalone-preview h2, #java-standalone-preview p,
+  #java-standalone-preview dl, #java-standalone-preview dd, #java-standalone-preview pre { margin: 0; }
+  #java-standalone-preview p, #java-standalone-preview dt { color: var(--lab-muted); }
+  #java-standalone-preview code { font-family: var(--lab-mono); overflow-wrap: anywhere; }
+  #java-standalone-preview button { font: inherit; color: inherit; border: 1px solid var(--lab-border); border-radius: 7px; background: var(--lab-panel); cursor: pointer; }
+  #java-standalone-preview button:hover { border-color: var(--lab-link); }
+  #java-standalone-preview button:focus-visible { outline: 2px solid var(--lab-link); outline-offset: 3px; }
+
+  #java-standalone-preview .lab-header {
+    min-height: 62px; padding: 12px clamp(18px, 4vw, 36px); display: flex; align-items: center;
+    gap: 10px 20px; flex-wrap: wrap; justify-content: space-between; border-bottom: 1px solid var(--lab-border);
+    background: var(--lab-panel);
+  }
+  #java-standalone-preview .lab-id { display: flex; align-items: center; gap: 10px; font-weight: 720; }
+  #java-standalone-preview .lab-mark {
+    display: grid; place-items: center; width: 32px; height: 32px; border-radius: 6px;
+    background: var(--lab-action); color: var(--lab-action-text); font: 700 14px var(--lab-mono);
+  }
+  #java-standalone-preview .lab-preview { color: var(--lab-muted); font: 12px var(--lab-mono); }
+  #java-standalone-preview .lab-content { padding: clamp(18px, 4vw, 36px); }
+  #java-standalone-preview .lab-hero { display: flex; align-items: end; justify-content: space-between; gap: 14px 22px; flex-wrap: wrap; }
+  #java-standalone-preview .lab-hero h1 { color: var(--lab-text); font-size: clamp(31px, 5.5vw, 55px); line-height: 1.05; font-weight: 760; letter-spacing: -.055em; }
+  #java-standalone-preview .lab-hero p { margin-top: 8px; }
+  #java-standalone-preview .lab-port { display: flex; align-items: center; gap: 8px; color: var(--lab-muted); font: 12px var(--lab-mono); }
+  #java-standalone-preview .lab-port span { width: 8px; height: 8px; border-radius: 50%; background: var(--lab-good); }
+  #java-standalone-preview .lab-port code { color: var(--lab-text); font-weight: 700; }
+  #java-standalone-preview .lab-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 14px; margin: 25px 0 15px; border-bottom: 1px solid var(--lab-border); }
+  #java-standalone-preview .lab-tabs button { padding: 8px 12px; font-size: 13px; font-weight: 670; }
+  #java-standalone-preview .lab-tabs button[aria-selected="true"] { background: var(--lab-action); color: var(--lab-action-text); border-color: var(--lab-action); }
+  #java-standalone-preview .lab-overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+  #java-standalone-preview .lab-panel { min-width: 0; padding: 18px; border: 1px solid var(--lab-border); border-radius: 10px; background: var(--lab-panel); }
+  #java-standalone-preview .lab-panel h2 { color: var(--lab-text); font-size: 17px; font-weight: 730; }
+  #java-standalone-preview .lab-kv { margin-top: 12px; }
+  #java-standalone-preview .lab-kv div { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 12px; align-items: baseline; padding: 9px 0; border-top: 1px solid var(--lab-border); }
+  #java-standalone-preview .lab-kv dd { text-align: end; font-weight: 630; }
+  #java-standalone-preview .lab-kv code { font-size: 13px; }
+  #java-standalone-preview .lab-links { display: grid; gap: 8px; margin-top: 12px; }
+  #java-standalone-preview .lab-links button {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 9px;
+    background: var(--lab-code); padding: 9px 11px; text-align: start;
+  }
+  #java-standalone-preview .lab-method { color: var(--lab-good); font: 700 11px var(--lab-mono); }
+  #java-standalone-preview .lab-endpoint-caption { grid-row: 2; grid-column: 2 / 4; font-size: 12px; color: var(--lab-muted); }
+  #java-standalone-preview .lab-arrow { grid-row: 1; grid-column: 3; color: var(--lab-link); }
+  #java-standalone-preview .lab-panel-heading { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+  #java-standalone-preview .lab-panel-heading p { margin-top: 3px; font-size: 13px; }
+  #java-standalone-preview .lab-action { padding: 8px 12px; font-size: 13px; font-weight: 700; background: var(--lab-action); color: var(--lab-action-text); }
+  #java-standalone-preview .lab-endpoint-controls { display: flex; gap: 7px; flex-wrap: wrap; margin: 15px 0 12px; }
+  #java-standalone-preview .lab-endpoint-controls button { padding: 7px 9px; font: 12px var(--lab-mono); }
+  #java-standalone-preview .lab-endpoint-controls button[aria-pressed="true"] { border-color: var(--lab-link); color: var(--lab-link); background: var(--lab-code); }
+  #java-standalone-preview .lab-response { border: 1px solid var(--lab-border); border-radius: 7px; overflow: hidden; background: var(--lab-code); }
+  #java-standalone-preview .lab-response-heading { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; padding: 9px 12px; border-bottom: 1px solid var(--lab-border); color: var(--lab-muted); font-size: 12px; }
+  #java-standalone-preview .lab-response-code { font-family: var(--lab-mono); color: var(--lab-good); }
+  #java-standalone-preview pre { padding: 12px; white-space: pre-wrap; font-size: 13px; }
+  #java-standalone-preview .lab-heap { margin-top: 18px; }
+  #java-standalone-preview .lab-heap div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; color: var(--lab-muted); }
+  #java-standalone-preview .lab-heap strong { margin-inline-start: auto; color: var(--lab-text); font: 700 16px var(--lab-mono); }
+  #java-standalone-preview progress { display: block; width: 100%; height: 12px; margin-top: 8px; accent-color: var(--lab-link); }
+
+  @media (max-width: 610px) { #java-standalone-preview .lab-overview { grid-template-columns: 1fr; } }
+  @media (pointer: coarse) { #java-standalone-preview button { min-height: 44px; } }
+</style>
+<script>
+  (() => {
+    const root = document.getElementById("java-standalone-preview");
+    const tabs = [...root.querySelectorAll('[role="tab"]')];
+    const routes = [...root.querySelectorAll("[data-endpoint]")];
+    const result = root.querySelector("[data-result]");
+    const json = root.querySelector("[data-json]");
+    const appInfo = {app: "java-standalone", version: "1.0.0", javaVersion: "21", runtime: "Standalone JAR"};
+    const sampleResponses = {health: {status: "UP"}, info: appInfo};
+    const sampleLatencies = [4, 6, 3];
+    const snapshots = [
+      {heap: 64, uptime: "00:04:12", threads: 14},
+      {heap: 78, uptime: "00:04:45", threads: 16},
+      {heap: 71, uptime: "00:05:18", threads: 15},
+    ];
+    let route = "health";
+    let runCount = 0;
+    let snapshotIndex = 0;
+
+    function showTab(id) {
+      tabs.forEach((tab) => {
+        const active = tab.id === id;
+        tab.setAttribute("aria-selected", active);
+        document.getElementById(tab.getAttribute("aria-controls")).hidden = !active;
+      });
+    }
+
+    function showEndpoint(endpoint) {
+      route = endpoint;
+      routes.forEach((button) => button.setAttribute("aria-pressed", button.dataset.endpoint === route));
+      json.textContent = JSON.stringify(sampleResponses[route], null, 2);
+      result.textContent = "200 OK · Sample response";
+    }
+
+    tabs.forEach((tab, index) => {
+      tab.addEventListener("click", () => showTab(tab.id));
+      tab.addEventListener("keydown", (event) => {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        const next = tabs[(index + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length];
+        showTab(next.id);
+        next.focus();
+      });
+    });
+    routes.forEach((button) => button.addEventListener("click", () => showEndpoint(button.dataset.endpoint)));
+    root.querySelectorAll("[data-open-endpoint]").forEach((button) => {
+      button.addEventListener("click", () => {
+        showTab("standalone-tab-api");
+        showEndpoint(button.dataset.openEndpoint);
+        document.getElementById("standalone-tab-api").focus();
+      });
+    });
+    root.querySelector("[data-run]").addEventListener("click", () => {
+      showEndpoint(route);
+      const latency = sampleLatencies[runCount % sampleLatencies.length];
+      runCount++;
+      result.textContent = "200 OK · " + latency + " ms · Simulated";
+    });
+    root.querySelector("[data-refresh]").addEventListener("click", () => {
+      snapshotIndex = (snapshotIndex + 1) % snapshots.length;
+      const snapshot = snapshots[snapshotIndex];
+      root.querySelector("[data-heap]").value = snapshot.heap;
+      root.querySelector("[data-heap-value]").textContent = snapshot.heap + " MiB";
+      root.querySelector("[data-uptime]").textContent = snapshot.uptime;
+      root.querySelector("[data-threads]").textContent = snapshot.threads;
+      root.querySelector("[data-snapshot]").textContent = "Sample " + (snapshotIndex + 1) + " of " + snapshots.length;
+    });
+  })();
+</script>
+</main>
+</body>
+</html>
