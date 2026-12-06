@@ -8,10 +8,25 @@
   :root { color-scheme: light; background: #f7f3e9; color: #173330; font: 16px/1.6 system-ui,sans-serif; }
   * { box-sizing: border-box; }
   body { margin: 0; }
-  main, header div { width: min(100% - 2.5rem, 66rem); margin-inline: auto; }
+  main, .bar { width: min(100% - 2.5rem, 66rem); margin-inline: auto; }
   header { background: #123430; color: #fff8e8; }
-  header div { min-height: 4rem; display: flex; align-items: center; font-family: Georgia,serif; font-size: 1.3rem; }
+  .bar { min-height: 4rem; display: flex; align-items: center; font-family: Georgia,serif; font-size: 1.3rem; }
+  .bar { justify-content: space-between; gap: .45rem 1.5rem; flex-wrap: wrap; padding-block: .55rem; }
+  .brand { color: inherit; text-decoration: none; white-space: nowrap; }
+  .menu { display: flex; flex-wrap: wrap; gap: .2rem; font: 650 .89rem/1.35 system-ui,sans-serif; }
+  .menu a { display: inline-flex; align-items: center; gap: .35rem; padding: .58rem .7rem; color: #e8efe4; text-decoration: none; border-radius: .3rem; }
+  .menu a:hover { background: #28534a; }
+  .menu a[aria-current="page"] { background: #e9e1c9; color: #163730; }
+  .count { background: #d8e7ca; color: #163730; min-width: 1.25rem; text-align: center; border-radius: 1rem; padding: 0 .2rem; }
+  [hidden] { display: none !important; }
   main { padding-block: 3.5rem; }
+  main[data-view="cart"] .layout { grid-template-columns: minmax(0, 35rem); }
+  .detail { max-width: 35rem; }
+  .detail h1 { font-size: clamp(2.25rem, 6vw, 3.75rem); }
+  .detail .card { margin-top: 1.4rem; }
+  .detail .card p + p { margin-top: .5rem; }
+  .detail a { color: #164b40; font-weight: 650; }
+
   h1, h2, p { margin: 0; }
   h1,h2 { font-family: Georgia,serif; line-height: 1.08; }
   h1 { font-size: clamp(2.45rem, 7vw, 5.5rem); letter-spacing: -.055em; max-width: 14ch; }
@@ -38,14 +53,24 @@
 </style>
 </head>
 <body>
-<header><div>Campus Bookstore</div></header>
+<header>
+  <div class="bar">
+    <a class="brand" href="#catalog">Campus Bookstore</a>
+    <nav class="menu" aria-label="Bookstore">
+      <a href="#catalog" aria-current="page">Catalog</a>
+      <a href="#cart">Cart <span class="count" id="cart-count" aria-label="0 books">0</span></a>
+      <a href="#payments">Payments</a>
+      <a href="#orders">Orders</a>
+    </nav>
+  </div>
+</header>
 <main>
   <section class="intro">
     <h1>Welcome to the bookstore.</h1>
     <p>Browse the DevOps shelf and try a demo checkout.</p>
   </section>
   <div class="layout">
-    <section class="catalog" id="catalog" aria-label="DevOps books"></section>
+    <section class="catalog" id="book-catalog" aria-label="DevOps books"></section>
     <template id="book-card">
       <article class="card book">
         <img width="240" height="320" alt="">
@@ -57,7 +82,7 @@
     </template>
     <section class="card checkout" aria-labelledby="cart-heading">
       <h2 id="cart-heading">Your cart</h2>
-      <p id="cart">Checking cart…</p>
+      <p id="cart-summary">Checking cart…</p>
       <div class="actions">
         <button id="order" disabled>Place order</button>
         <button class="secondary" id="remove" disabled>Remove book</button>
@@ -66,17 +91,68 @@
       <div id="message" role="status"></div>
     </section>
   </div>
+  <section id="payment-view" class="detail" hidden>
+    <h1>Payments</h1>
+    <div class="card">
+      <h2>Demo payment</h2>
+      <p>Checkout simulates a payment. It accepts no card details.</p>
+      <p id="payment-result">No completed payment in this tab yet.</p>
+      <a href="#cart">Go to cart</a>
+    </div>
+  </section>
+  <section id="order-view" class="detail" hidden>
+    <h1>Orders</h1>
+    <div class="card">
+      <h2>Last order in this tab</h2>
+      <p id="order-result">No orders placed yet.</p>
+      <a href="#catalog">Browse the catalog</a>
+    </div>
+  </section>
 </main>
 <script>
-  const catalog = document.querySelector("#catalog");
+  const catalog = document.querySelector("#book-catalog");
   const card = document.querySelector("#book-card");
   const order = document.querySelector("#order");
   const remove = document.querySelector("#remove");
-  const cart = document.querySelector("#cart");
+  const cart = document.querySelector("#cart-summary");
   const message = document.querySelector("#message");
   const currency = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD"});
   let books = [];
   let selected = "";
+  const receiptKey = "campus-bookstore.last-order";
+
+  function showReceipt(receipt) {
+    if (!receipt) return;
+    document.querySelector("#order-result").textContent = receipt;
+    document.querySelector("#payment-result").textContent = "The last checkout received demo approval.";
+  }
+
+  try {
+    showReceipt(sessionStorage.getItem(receiptKey));
+  } catch {
+    // The current page can still show the confirmation if storage is unavailable.
+  }
+
+  function openView() {
+    const requested = location.hash;
+    const menu = [...document.querySelectorAll(".menu a")];
+    const current = menu.find((link) => link.hash === requested) ?? menu[0];
+    const view = current.hash.slice(1);
+    const shopping = view === "catalog" || view === "cart";
+    document.querySelector("main").dataset.view = view;
+    document.querySelector(".intro").hidden = view !== "catalog";
+    document.querySelector(".layout").hidden = !shopping;
+    catalog.hidden = view !== "catalog";
+    document.querySelector("#payment-view").hidden = view !== "payments";
+    document.querySelector("#order-view").hidden = view !== "orders";
+    menu.forEach((link) => {
+      if (link === current) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    });
+  }
+
+  window.addEventListener("hashchange", openView);
+  openView();
 
   async function request(path, method = "GET", body) {
     const response = await fetch(path, {method, body});
@@ -90,6 +166,9 @@
       ? book.title + " · " + currency.format(book.priceCents / 100)
       : "Your cart is empty.";
     order.disabled = remove.disabled = !book;
+    const count = document.querySelector("#cart-count");
+    count.textContent = book ? "1" : "0";
+    count.setAttribute("aria-label", book ? "1 book" : "0 books");
     catalog.querySelectorAll("button").forEach((button) => {
       button.disabled = button.dataset.id === selected;
       button.textContent = button.disabled ? "In cart" : book ? "Replace cart item" : "Add to cart";
@@ -132,9 +211,17 @@
   }));
   order.addEventListener("click", () => changeCart(async () => {
     const response = await request("/orders", "POST");
-    selected = await (await request("/cart")).text();
+    const receipt = await response.text();
     message.dataset.error = "false";
-    message.textContent = await response.text();
+    message.textContent = receipt;
+    showReceipt(receipt);
+    try {
+      sessionStorage.setItem(receiptKey, receipt);
+    } catch {
+      // The confirmation remains visible in the current page.
+    }
+    selected = "";
+    selected = await (await request("/cart")).text();
   }));
 
   async function load() {
