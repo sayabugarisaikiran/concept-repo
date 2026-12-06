@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campus Bookstore</title>
+<style>
+  :root { color-scheme: light; background: #f7f3e9; color: #173330; font: 16px/1.6 system-ui,sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  main, header div { width: min(100% - 2.5rem, 66rem); margin-inline: auto; }
+  header { background: #123430; color: #fff8e8; }
+  header div { min-height: 4rem; display: flex; align-items: center; font-family: Georgia,serif; font-size: 1.3rem; }
+  main { padding-block: 3.5rem; }
+  h1, h2, p { margin: 0; }
+  h1,h2 { font-family: Georgia,serif; line-height: 1.08; }
+  h1 { font-size: clamp(2.45rem, 7vw, 5.5rem); letter-spacing: -.055em; max-width: 14ch; }
+  .intro p { color: #485c56; margin-top: .85rem; }
+  .layout { display: grid; grid-template-columns: 1.65fr 1fr; margin-top: 2.35rem; gap: 1rem; align-items: start; }
+  .card { background: #fffdf6; border: 1px solid #d9d8c9; border-radius: .75rem; padding: 1.35rem; min-width: 0; }
+  .book { display: grid; grid-template-columns: minmax(7.25rem, 9rem) 1fr; gap: 1.35rem; align-items: center; }
+  .cover { aspect-ratio: 3/4; background: #c7d6ad; border-left: .55rem solid #8ca582; border-radius: .18rem .45rem .45rem .18rem; padding: .8rem; display: flex; flex-direction: column; justify-content: space-between; font-family: Georgia,serif; font-size: 1.33rem; line-height: 1.08; }
+  .cover hr { width: 100%; margin: 0; border: 0; border-top: 1px solid #618263; }
+  .price { display: block; margin: .55rem 0 .9rem; color: #485c56; }
+  button { border: 1px solid #164b40; border-radius: .35rem; padding: .58rem .85rem; font: inherit; font-weight: 650; color: #fff; background: #164b40; cursor: pointer; }
+  button.secondary { color: #164b40; background: transparent; }
+  button:disabled { opacity: .55; cursor: default; }
+  :focus-visible { outline: 2px solid #b34725; outline-offset: 3px; }
+  .checkout p { margin: .75rem 0; }
+  .actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+  .notice { margin-top: 1rem; border-top: 1px solid #d9d8c9; padding-top: .75rem; font-size: .9rem; color: #485c56; }
+  #message { margin-top: .7rem; overflow-wrap: anywhere; }
+  #message[data-error="true"] { color: #912f1d; }
+  @media (max-width: 650px) { .layout { grid-template-columns: 1fr; } main { padding-block: 2rem; } }
+  @media (max-width: 370px) { .book { grid-template-columns: minmax(5rem, 6rem) 1fr; gap: .8rem; } .cover { font-size: 1rem; } }
+</style>
+</head>
+<body>
+<header><div>Campus Bookstore</div></header>
+<main>
+  <section class="intro">
+    <h1>Welcome to the bookstore.</h1>
+    <p>Pick up a book and try a demo checkout.</p>
+  </section>
+  <div class="layout">
+    <article class="card book">
+      <div class="cover" aria-hidden="true"><span>The Little Book of Builds</span><hr></div>
+      <div><h2 id="title">The Little Book of Builds</h2><span class="price" id="price"></span>
+        <button id="add" disabled>Add to cart</button>
+      </div>
+    </article>
+    <section class="card checkout" aria-labelledby="cart-heading">
+      <h2 id="cart-heading">Your cart</h2>
+      <p id="cart">Checking cart…</p>
+      <div class="actions">
+        <button id="order" disabled>Place order</button>
+        <button class="secondary" id="remove" disabled>Remove book</button>
+      </div>
+      <div class="notice">Payments are simulated.</div>
+      <div id="message" role="status"></div>
+    </section>
+  </div>
+</main>
+<script>
+  const add = document.querySelector("#add");
+  const order = document.querySelector("#order");
+  const remove = document.querySelector("#remove");
+  const cart = document.querySelector("#cart");
+  const message = document.querySelector("#message");
+  let book;
+  let inCart = false;
+
+  async function request(path, method = "GET") {
+    const response = await fetch(path, {method});
+    if (!response.ok) throw new Error(await response.text());
+    return response;
+  }
+
+  function showCart() {
+    cart.textContent = inCart ? book.title : "Your cart is empty.";
+    order.disabled = remove.disabled = !inCart;
+    add.disabled = inCart || !book;
+  }
+
+  async function changeCart(action) {
+    add.disabled = order.disabled = remove.disabled = true;
+    message.textContent = "";
+    try {
+      await action();
+    } catch (error) {
+      message.dataset.error = "true";
+      message.textContent = error.message;
+    } finally {
+      showCart();
+    }
+  }
+
+  add.addEventListener("click", () => changeCart(async () => {
+    await request("/cart", "PUT");
+    inCart = true;
+  }));
+  remove.addEventListener("click", () => changeCart(async () => {
+    await request("/cart", "DELETE");
+    inCart = false;
+  }));
+  order.addEventListener("click", () => changeCart(async () => {
+    const response = await request("/orders", "POST");
+    inCart = false;
+    message.dataset.error = "false";
+    message.textContent = await response.text();
+  }));
+
+  async function load() {
+    try {
+      book = await (await request("/products")).json();
+      document.querySelector("#title").textContent = book.title;
+      document.querySelector("#price").textContent = new Intl.NumberFormat("en-US", {
+        style: "currency", currency: "USD"
+      }).format(book.priceCents / 100);
+      inCart = (await (await request("/cart")).text()) === "1";
+    } catch (error) {
+      message.dataset.error = "true";
+      message.textContent = error.message;
+    }
+    showCart();
+  }
+  load();
+</script>
+</body>
+</html>

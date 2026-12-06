@@ -16,3 +16,7 @@ python3 -m http.server 8080 --directory java-standalone
 ```
 
 Open `/preview.html` on port 8080.
+
+## Campus Bookstore
+
+[Build and run the four bookstore services](bookstore/README.md).
