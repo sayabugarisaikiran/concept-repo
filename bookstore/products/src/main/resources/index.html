@@ -20,7 +20,6 @@
   .count { background: #d8e7ca; color: #163730; min-width: 1.25rem; text-align: center; border-radius: 1rem; padding: 0 .2rem; }
   [hidden] { display: none !important; }
   main { padding-block: 3.5rem; }
-  main[data-view="cart"] .layout { grid-template-columns: minmax(0, 35rem); }
   .detail { max-width: 42rem; }
   .detail-intro { margin-top: .65rem; color: #485c56; }
   .invoice { border-top: .32rem solid #a66b2f; }
@@ -45,9 +44,8 @@
   h1,h2 { font-family: Georgia,serif; line-height: 1.08; }
   h1 { font-size: clamp(2.45rem, 7vw, 5.5rem); letter-spacing: -.055em; max-width: 14ch; }
   .intro p { color: #485c56; margin-top: .85rem; }
-  .layout { display: grid; grid-template-columns: 1.65fr 1fr; margin-top: 2.35rem; gap: 1rem; align-items: start; }
   .card { background: #fffdf6; border: 1px solid #d9d8c9; border-radius: .75rem; padding: 1.35rem; min-width: 0; }
-  .catalog { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+  .catalog { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: 2.35rem; }
   .book { display: flex; flex-direction: column; align-items: flex-start; }
   .book h2 { font-size: 1.25rem; margin-top: .9rem; }
   .book img { display: block; width: 100%; height: clamp(10rem, 22vw, 15rem); object-fit: contain; background: #f1eee3; border-radius: .32rem; }
@@ -62,7 +60,7 @@
   .notice { margin-top: 1rem; border-top: 1px solid #d9d8c9; padding-top: .75rem; font-size: .9rem; color: #485c56; }
   #message { margin-top: .7rem; overflow-wrap: anywhere; }
   #message[data-error="true"] { color: #912f1d; }
-  @media (max-width: 650px) { .layout { grid-template-columns: 1fr; } main { padding-block: 2rem; } }
+  @media (max-width: 720px) { .catalog { grid-template-columns: repeat(2, minmax(0, 1fr)); } main { padding-block: 2rem; } }
   @media (max-width: 420px) { .catalog { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -83,47 +81,53 @@
     <h1>Welcome to the bookstore.</h1>
     <p>Browse the DevOps shelf and try a demo checkout.</p>
   </section>
-  <div class="layout">
-    <section class="catalog" id="book-catalog" aria-label="DevOps books"></section>
-    <template id="book-card">
-      <article class="card book">
-        <img width="240" height="320" alt="">
-        <h2></h2>
-        <p class="author"></p>
-        <span class="price"></span>
-        <button type="button">Add to cart</button>
-      </article>
-    </template>
-    <section class="card checkout" aria-labelledby="cart-heading">
-      <h2 id="cart-heading">Your cart</h2>
+  <section class="catalog" id="book-catalog" aria-label="DevOps books"></section>
+  <template id="book-card">
+    <article class="card book">
+      <img width="240" height="320" alt="">
+      <h2></h2>
+      <p class="author"></p>
+      <span class="price"></span>
+      <button type="button">Add to cart</button>
+    </article>
+  </template>
+  <section class="detail" id="cart-view" hidden>
+    <h1>Your cart</h1>
+    <div class="card checkout">
       <p id="cart-summary">Checking cart…</p>
-      <div class="actions">
-        <button id="order" disabled>Place order</button>
-        <button class="secondary" id="remove" disabled>Remove book</button>
+      <div id="checkout-controls" hidden>
+        <div class="actions">
+          <button id="order" disabled>Place order</button>
+          <button class="secondary" id="remove" disabled>Remove book</button>
+        </div>
+        <div class="notice">Sample prices. No funds are transferred.</div>
       </div>
-      <div class="notice">Sample prices. No funds are transferred.</div>
+      <a href="#catalog" id="browse-books" hidden>Browse the catalog</a>
       <div id="message" role="status"></div>
-    </section>
-  </div>
+    </div>
+  </section>
   <section id="payment-view" class="detail" hidden>
     <h1>Payments</h1>
-    <p class="detail-intro">Your latest invoice appears here after checkout.</p>
+    <p class="detail-intro">Invoices for orders placed from this browser tab.</p>
     <div class="card" id="invoice-empty">
       <h2>No invoice yet</h2>
       <p><a href="#cart">Go to cart</a></p>
     </div>
-    <article class="card invoice" id="invoice" hidden>
-      <div class="receipt-header">
-        <div><h2>Invoice</h2><p class="receipt-ref" id="invoice-order"></p></div>
-        <span class="receipt-status">✓ Confirmed</span>
-      </div>
-      <dl class="receipt-lines">
-        <div><dt>Book</dt><dd id="invoice-book"></dd></div>
-        <div><dt>Quantity</dt><dd id="invoice-quantity"></dd></div>
-        <div class="receipt-total"><dt>Total</dt><dd id="invoice-total"></dd></div>
-      </dl>
-      <p class="receipt-note">No funds were transferred.</p>
-    </article>
+    <div id="invoice-results"></div>
+    <template id="invoice-card">
+      <article class="card invoice">
+        <div class="receipt-header">
+          <div><h2>Invoice</h2><p class="receipt-ref" data-invoice-order></p></div>
+          <span class="receipt-status">✓ Confirmed</span>
+        </div>
+        <dl class="receipt-lines">
+          <div><dt>Book</dt><dd data-invoice-book></dd></div>
+          <div><dt>Quantity</dt><dd data-invoice-quantity></dd></div>
+          <div class="receipt-total"><dt>Total</dt><dd data-invoice-total></dd></div>
+        </dl>
+        <p class="receipt-note">No funds were transferred.</p>
+      </article>
+    </template>
   </section>
   <section id="order-view" class="detail" hidden>
     <h1>Orders</h1>
@@ -168,21 +172,21 @@
   }
 
   function renderReceipts() {
-    const latest = receipts[0];
-    document.querySelector("#invoice-empty").hidden = Boolean(latest);
-    document.querySelector("#orders-empty").hidden = Boolean(latest);
-    document.querySelector("#invoice").hidden = !latest;
-    if (!latest) return;
-
-    document.querySelector("#invoice-order").textContent = orderLabel(latest);
-    document.querySelector("#invoice-book").textContent = latest.title;
-    document.querySelector("#invoice-quantity").textContent = latest.quantity;
-    document.querySelector("#invoice-total").textContent = currency.format(latest.totalCents / 100);
-
+    document.querySelector("#invoice-empty").hidden = receipts.length > 0;
+    document.querySelector("#orders-empty").hidden = receipts.length > 0;
+    const invoices = document.querySelector("#invoice-results");
+    const invoiceCard = document.querySelector("#invoice-card");
     const results = document.querySelector("#order-results");
     const template = document.querySelector("#order-card");
+    invoices.replaceChildren();
     results.replaceChildren();
     for (const receipt of receipts) {
+      const invoice = invoiceCard.content.cloneNode(true);
+      invoice.querySelector("[data-invoice-order]").textContent = orderLabel(receipt);
+      invoice.querySelector("[data-invoice-book]").textContent = receipt.title;
+      invoice.querySelector("[data-invoice-quantity]").textContent = receipt.quantity;
+      invoice.querySelector("[data-invoice-total]").textContent = currency.format(receipt.totalCents / 100);
+      invoices.append(invoice);
       const item = template.content.cloneNode(true);
       item.querySelector("[data-order-number]").textContent = orderLabel(receipt);
       const time = item.querySelector("time");
@@ -205,10 +209,9 @@
     const menu = [...document.querySelectorAll(".menu a")];
     const current = menu.find((link) => link.hash === requested) ?? menu[0];
     const view = current.hash.slice(1);
-    const shopping = view === "catalog" || view === "cart";
     document.querySelector("main").dataset.view = view;
     document.querySelector(".intro").hidden = view !== "catalog";
-    document.querySelector(".layout").hidden = !shopping;
+    document.querySelector("#cart-view").hidden = view !== "cart";
     catalog.hidden = view !== "catalog";
     document.querySelector("#payment-view").hidden = view !== "payments";
     document.querySelector("#order-view").hidden = view !== "orders";
@@ -232,6 +235,8 @@
     cart.textContent = book
       ? book.title + " · " + currency.format(book.priceCents / 100)
       : "Your cart is empty.";
+    document.querySelector("#checkout-controls").hidden = !book;
+    document.querySelector("#browse-books").hidden = Boolean(book);
     order.disabled = remove.disabled = !book;
     const count = document.querySelector("#cart-count");
     count.textContent = book ? "1" : "0";
