@@ -24,6 +24,11 @@
   .detail-intro { margin-top: .65rem; color: #485c56; }
   .invoice { border-top: .32rem solid #a66b2f; }
   .receipt-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+  .receipt-header h2, .receipt-ref { overflow-wrap: anywhere; }
+  .cart-total { font-weight: 750; margin-block: 1rem; }
+  #cart-items .order-item + .order-item { border-top: 1px solid #dfded1; padding-top: .8rem; }
+  .cart-remove { margin-top: .4rem; }
+  #catalog-message:empty { display: none; }
   .receipt-ref, .receipt-date { font-size: .88rem; color: #485c56; }
   .receipt-status { background: #e0ebd6; color: #245143; padding: .2rem .65rem; border-radius: 1rem; font-size: .82rem; font-weight: 700; }
   .receipt-lines { margin: 1.2rem 0 .85rem; }
@@ -80,6 +85,7 @@
   <section class="intro">
     <h1>Welcome to the bookstore.</h1>
     <p>Browse the DevOps shelf and try a demo checkout.</p>
+    <p id="catalog-message" role="status"></p>
   </section>
   <section class="catalog" id="book-catalog" aria-label="DevOps books"></section>
   <template id="book-card">
@@ -95,10 +101,17 @@
     <h1>Your cart</h1>
     <div class="card checkout">
       <p id="cart-summary">Checking cart…</p>
+      <div id="cart-items"></div>
+      <template id="cart-item">
+        <div class="order-item">
+          <img width="64" height="84" alt="">
+          <div><h3></h3><p data-line-details></p><button type="button" class="secondary cart-remove">Remove</button></div>
+        </div>
+      </template>
       <div id="checkout-controls" hidden>
+        <p class="cart-total" id="cart-total"></p>
         <div class="actions">
           <button id="order" disabled>Place order</button>
-          <button class="secondary" id="remove" disabled>Remove book</button>
         </div>
         <div class="notice">Sample prices. No funds are transferred.</div>
       </div>
@@ -120,11 +133,9 @@
           <div><h2>Invoice</h2><p class="receipt-ref" data-invoice-order></p></div>
           <span class="receipt-status">✓ Confirmed</span>
         </div>
-        <dl class="receipt-lines">
-          <div><dt>Book</dt><dd data-invoice-book></dd></div>
-          <div><dt>Quantity</dt><dd data-invoice-quantity></dd></div>
-          <div class="receipt-total"><dt>Total</dt><dd data-invoice-total></dd></div>
-        </dl>
+        <dl class="receipt-lines" data-invoice-lines></dl>
+        <template data-invoice-line><div><dt></dt><dd></dd></div></template>
+        <p class="receipt-total">Total <span data-invoice-total></span></p>
         <p class="receipt-note">No funds were transferred.</p>
       </article>
     </template>
@@ -140,10 +151,14 @@
     <template id="order-card">
       <article class="card">
         <div class="receipt-header"><h2 data-order-number></h2><time class="receipt-date"></time></div>
-        <div class="order-item">
-          <img width="64" height="84" alt="">
-          <div><h3></h3><p data-order-details></p></div>
-        </div>
+        <div data-order-items></div>
+        <p class="cart-total" data-order-total></p>
+        <template data-order-line>
+          <div class="order-item">
+            <img width="64" height="84" alt="">
+            <div><h3></h3><p data-line-details></p></div>
+          </div>
+        </template>
       </article>
     </template>
   </section>
@@ -152,23 +167,39 @@
   const catalog = document.querySelector("#book-catalog");
   const card = document.querySelector("#book-card");
   const order = document.querySelector("#order");
-  const remove = document.querySelector("#remove");
   const cart = document.querySelector("#cart-summary");
   const message = document.querySelector("#message");
   const currency = new Intl.NumberFormat("en-US", {style: "currency", currency: "USD"});
   let books = [];
-  let selected = "";
+  const catalogMessage = document.querySelector("#catalog-message");
+  const cartItems = document.querySelector("#cart-items");
+  let selected = [];
   const receiptKey = "campus-bookstore.receipts";
   let receipts = [];
 
   try {
-    receipts = JSON.parse(sessionStorage.getItem(receiptKey) ?? "[]");
+    receipts = JSON.parse(sessionStorage.getItem(receiptKey) ?? "[]").map((receipt) => ({
+      ...receipt,
+      items: receipt.items ?? [{
+        bookId: receipt.bookId,
+        title: receipt.title,
+        quantity: receipt.quantity,
+        unitCents: receipt.totalCents / receipt.quantity
+      }]
+    }));
   } catch {
     // Checkout still works when this browser cannot save receipts.
   }
 
   function orderLabel(receipt) {
     return "Order #" + receipt.orderNumber;
+  }
+
+  function fillBookLine(line, book) {
+    line.querySelector("img").src = "/covers/" + book.bookId + ".png";
+    line.querySelector("h3").textContent = book.title;
+    line.querySelector("[data-line-details]").textContent =
+      "Quantity " + book.quantity + " · " + currency.format(book.quantity * book.unitCents / 100);
   }
 
   function renderReceipts() {
@@ -183,10 +214,15 @@
     for (const receipt of receipts) {
       const invoice = invoiceCard.content.cloneNode(true);
       invoice.querySelector("[data-invoice-order]").textContent = orderLabel(receipt);
-      invoice.querySelector("[data-invoice-book]").textContent = receipt.title;
-      invoice.querySelector("[data-invoice-quantity]").textContent = receipt.quantity;
+      for (const book of receipt.items) {
+        const line = invoice.querySelector("[data-invoice-line]").content.cloneNode(true);
+        line.querySelector("dt").textContent = book.title + " × " + book.quantity;
+        line.querySelector("dd").textContent = currency.format(book.quantity * book.unitCents / 100);
+        invoice.querySelector("[data-invoice-lines]").append(line);
+      }
       invoice.querySelector("[data-invoice-total]").textContent = currency.format(receipt.totalCents / 100);
       invoices.append(invoice);
+
       const item = template.content.cloneNode(true);
       item.querySelector("[data-order-number]").textContent = orderLabel(receipt);
       const time = item.querySelector("time");
@@ -194,10 +230,12 @@
       time.textContent = new Date(receipt.placedAt).toLocaleString(undefined, {
         dateStyle: "medium", timeStyle: "short"
       });
-      item.querySelector("img").src = "/covers/" + receipt.bookId + ".png";
-      item.querySelector("h3").textContent = receipt.title;
-      item.querySelector("[data-order-details]").textContent =
-        "Quantity " + receipt.quantity + " · " + currency.format(receipt.totalCents / 100);
+      for (const book of receipt.items) {
+        const line = item.querySelector("[data-order-line]").content.cloneNode(true);
+        fillBookLine(line, book);
+        item.querySelector("[data-order-items]").append(line);
+      }
+      item.querySelector("[data-order-total]").textContent = "Total " + currency.format(receipt.totalCents / 100);
       results.append(item);
     }
   }
@@ -230,32 +268,54 @@
     return response;
   }
 
-  function showCart() {
-    const book = books.find(({id}) => id === selected);
-    cart.textContent = book
-      ? book.title + " · " + currency.format(book.priceCents / 100)
-      : "Your cart is empty.";
-    document.querySelector("#checkout-controls").hidden = !book;
-    document.querySelector("#browse-books").hidden = Boolean(book);
-    order.disabled = remove.disabled = !book;
-    const count = document.querySelector("#cart-count");
-    count.textContent = book ? "1" : "0";
-    count.setAttribute("aria-label", book ? "1 book" : "0 books");
-    catalog.querySelectorAll("button").forEach((button) => {
-      button.disabled = button.dataset.id === selected;
-      button.textContent = button.disabled ? "In cart" : book ? "Replace cart item" : "Add to cart";
+  async function readCart(method = "GET", id) {
+    const snapshot = await (await request("/cart", method, id)).text();
+    return snapshot.split("\n").filter(Boolean).map((line) => {
+      const [bookId, quantity] = line.split("=");
+      const book = books.find(({id}) => id === bookId);
+      return {bookId, title: book.title, quantity: Number(quantity), unitCents: book.priceCents};
     });
   }
 
+  function showCart() {
+    const quantity = selected.reduce((sum, book) => sum + book.quantity, 0);
+    const total = selected.reduce((sum, book) => sum + book.quantity * book.unitCents, 0);
+    const count = document.querySelector("#cart-count");
+    count.textContent = quantity;
+    count.setAttribute("aria-label", quantity === 1 ? "1 book" : quantity + " books");
+    cart.textContent = quantity === 0 ? "Your cart is empty." : quantity === 1 ? "1 book" : quantity + " books";
+    document.querySelector("#checkout-controls").hidden = quantity === 0;
+    document.querySelector("#browse-books").hidden = quantity > 0;
+    document.querySelector("#cart-total").textContent = "Total " + currency.format(total / 100);
+    order.disabled = quantity === 0;
+    catalog.querySelectorAll("button").forEach((button) => button.disabled = false);
+
+    cartItems.replaceChildren();
+    for (const book of selected) {
+      const line = document.querySelector("#cart-item").content.cloneNode(true);
+      fillBookLine(line, book);
+      const button = line.querySelector("button");
+      button.setAttribute("aria-label", "Remove " + book.title);
+      button.addEventListener("click", () => changeCart(async () => {
+        selected = await readCart("DELETE", book.bookId);
+      }));
+      cartItems.append(line);
+    }
+  }
+
   async function changeCart(action) {
-    order.disabled = remove.disabled = true;
-    catalog.querySelectorAll("button").forEach((button) => button.disabled = true);
+    order.disabled = true;
+    for (const button of [...catalog.querySelectorAll("button"), ...cartItems.querySelectorAll("button")]) {
+      button.disabled = true;
+    }
     message.textContent = "";
+    catalogMessage.textContent = "";
     try {
       await action();
     } catch (error) {
       message.dataset.error = "true";
       message.textContent = error.message;
+      catalogMessage.textContent = error.message;
     } finally {
       showCart();
     }
@@ -272,19 +332,19 @@
       button.dataset.id = book.id;
       button.setAttribute("aria-label", "Select " + book.title + " for the cart");
       button.addEventListener("click", () => changeCart(async () => {
-        selected = await (await request("/cart", "PUT", book.id)).text();
+        selected = await readCart("POST", book.id);
+        catalogMessage.textContent = book.title + " added to cart.";
       }));
       catalog.append(item);
     }
   }
 
-  remove.addEventListener("click", () => changeCart(async () => {
-    selected = await (await request("/cart", "DELETE")).text();
-  }));
   order.addEventListener("click", () => changeCart(async () => {
     const response = await request("/orders", "POST");
     const receipt = await response.json();
-    receipt.title = books.find(({id}) => id === receipt.bookId)?.title ?? receipt.bookId;
+    for (const item of receipt.items) {
+      item.title = books.find(({id}) => id === item.bookId)?.title ?? item.bookId;
+    }
     receipts.unshift(receipt);
     message.dataset.error = "false";
     message.textContent = orderLabel(receipt) + " placed.";
@@ -294,15 +354,15 @@
     } catch {
       // The confirmation remains visible in the current page.
     }
-    selected = "";
-    selected = await (await request("/cart")).text();
+    selected = [];
+    selected = await readCart();
   }));
 
   async function load() {
     try {
       books = await (await request("/products")).json();
       renderBooks();
-      selected = await (await request("/cart")).text();
+      selected = await readCart();
     } catch (error) {
       message.dataset.error = "true";
       message.textContent = error.message;

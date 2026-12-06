@@ -47,7 +47,7 @@ public final class Service {
     private static void forward(HttpExchange exchange, String url, String body)
             throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder(URI.create(url))
-                .timeout(Duration.ofSeconds(6))
+                .timeout(Duration.ofSeconds(9))
                 .method(exchange.getRequestMethod(), HttpRequest.BodyPublishers.ofString(body))
                 .build();
         try {
@@ -88,12 +88,12 @@ public final class Service {
                 if (book == null) reply(exchange, 404, "text/plain", "Book not found");
                 else reply(exchange, 200, "text/plain", Integer.toString(book.priceCents()));
             }
-            case "PUT /cart" -> {
+            case "POST /cart", "DELETE /cart" -> {
                 String id = new String(exchange.getRequestBody().readNBytes(64), UTF_8);
                 if (findBook(id) == null) reply(exchange, 404, "text/plain", "Book not found");
                 else forward(exchange, "http://127.0.0.1:8081/cart", id);
             }
-            case "GET /cart", "DELETE /cart" -> forward(exchange, "http://127.0.0.1:8081/cart", "");
+            case "GET /cart" -> forward(exchange, "http://127.0.0.1:8081/cart", "");
             case "POST /orders" -> forward(exchange, "http://127.0.0.1:8082/orders", "");
             default -> {
                 String path = exchange.getRequestURI().getPath();

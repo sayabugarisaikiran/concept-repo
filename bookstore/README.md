@@ -1,12 +1,12 @@
 # Campus Bookstore
 
-A Java 21 lab with four standalone Maven projects. Choose from five DevOps books, add one to the cart, then place an order with a simulated payment. Prices are sample values. The cart is shared by users of this lab instance and resets when its process stops.
+A Java 21 lab with four standalone Maven projects. Choose from five DevOps books, add books to the cart, then place an order with a simulated payment. Prices are sample values. The cart is shared by users of this lab instance and resets when its process stops.
 
 | Service | Port | Responsibility |
 |---|---:|---|
 | Products | 8080 | Serves the welcome page and the five-book catalog and cover images |
-| Cart | 8081 | Holds the selected book in memory |
-| Orders | 8082 | Checks the cart, looks up the price, requests a demo payment, and clears the cart |
+| Cart | 8081 | Holds the selected books and quantities in memory |
+| Orders | 8082 | Checks the cart, looks up each price, requests a demo payment, and clears the cart |
 | Payment | 8083 | Approves a positive demo amount without handling real payment information |
 
 ## Build

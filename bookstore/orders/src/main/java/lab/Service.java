@@ -11,6 +11,8 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.StringJoiner;
+import java.util.UUID;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 public final class Service {
@@ -23,28 +25,36 @@ public final class Service {
     }
 
     private static final HttpClient CLIENT = HttpClient.newHttpClient();
-    private static int nextOrder = 1;
 
     private static synchronized void placeOrder(HttpExchange exchange)
             throws IOException, InterruptedException {
-        String id;
-        String price;
+        var items = new StringJoiner(",", "[", "]");
+        int total = 0;
         try {
-            id = call("GET", 8081, "/cart", "");
-            if (id.isEmpty()) {
-                reply(exchange, 409, "text/plain", "Add the book to your cart first.");
+            String cart = call("GET", 8081, "/cart", "");
+            if (cart.isEmpty()) {
+                reply(exchange, 409, "text/plain", "Add a book to your cart first.");
                 return;
             }
-            price = call("GET", 8080, "/price?" + id, "");
-            call("POST", 8083, "/payments", price);
-            call("DELETE", 8081, "/cart", id);
+            for (String line : cart.split("\n")) {
+                String[] parts = line.split("=", 2);
+                String id = parts[0];
+                int quantity = Integer.parseInt(parts[1]);
+                int price = Integer.parseInt(call("GET", 8080, "/price?" + id, ""));
+                total += price * quantity;
+                items.add("""
+                        {"bookId":"%s","quantity":%d,"unitCents":%d}
+                        """.formatted(id, quantity, price).strip());
+            }
+            call("POST", 8083, "/payments", Integer.toString(total));
+            call("POST", 8081, "/checkout", cart);
         } catch (IOException error) {
             reply(exchange, 503, "text/plain", error.getMessage());
             return;
         }
         String receipt = """
-                {"orderNumber":%d,"bookId":"%s","quantity":1,"totalCents":%s,"placedAt":"%s"}
-                """.formatted(nextOrder++, id, price, Instant.now());
+                {"orderNumber":"%s","items":%s,"totalCents":%d,"placedAt":"%s"}
+                """.formatted(UUID.randomUUID(), items, total, Instant.now());
         reply(exchange, 201, "application/json", receipt);
     }
 
@@ -64,6 +74,9 @@ public final class Service {
             response = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
         } catch (IOException error) {
             throw new IOException(service + " Service is unavailable. Start it and retry.", error);
+        }
+        if (response.statusCode() == 409 && port == 8081) {
+            throw new IOException(response.body().strip());
         }
         if (response.statusCode() != 200) throw new IOException(service + " Service rejected the request.");
         return response.body().strip();
