@@ -38,7 +38,7 @@ Open port 8080 in the browser. In iximiuz Labs, forward port 8080. Run all four 
 ## Classroom demo
 
 1. Add any book and stop Payment in its terminal with Ctrl+C.
-2. Select **Place order**. The page reports that Payment is unavailable and keeps the book in the cart.
-3. Start Payment again and select **Place order**. The order succeeds and the cart clears.
+2. Select **Proceed to payment**. The page reports that Payment is unavailable and keeps the book in the cart.
+3. Start Payment again and select **Proceed to payment**. The confirmation screen opens, then takes you to Orders.
 
 Each service returns `UP` on `GET /health`. The checkout also tests that the services can complete a transaction together.

@@ -22,6 +22,10 @@
   main { padding-block: 3.5rem; }
   .detail { max-width: 42rem; }
   .detail-intro { margin-top: .65rem; color: #485c56; }
+  .confirmation-card { border-top: .32rem solid #56836b; }
+  .confirmation-card .receipt-status { display: inline-block; margin-bottom: .85rem; }
+  .confirmation-card .receipt-ref { margin-block: .6rem 1rem; }
+  .confirmation-card .receipt-note { margin-top: .75rem; }
   .invoice { border-top: .32rem solid #a66b2f; }
   .receipt-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
   .receipt-header h2, .receipt-ref { overflow-wrap: anywhere; }
@@ -145,7 +149,7 @@
       <div id="checkout-controls" hidden>
         <div class="cart-footer">
           <p class="cart-total" id="cart-total"></p>
-          <button id="order" disabled>Place order</button>
+          <button id="order" disabled>Proceed to payment</button>
         </div>
         <div class="notice">Sample prices. No funds are transferred.</div>
       </div>
@@ -174,8 +178,17 @@
       </article>
     </template>
   </section>
+  <section id="checkout-result" class="detail" hidden>
+    <article class="card confirmation-card">
+      <span class="receipt-status" aria-hidden="true">✓ Confirmed</span>
+      <h1 id="confirmation-heading" tabindex="-1">Payment successful</h1>
+      <p class="receipt-ref" id="confirmation-order"></p>
+      <p>Opening your orders in a few seconds. <a id="view-orders" href="#orders">View orders now</a></p>
+      <p class="receipt-note">No funds were transferred.</p>
+    </article>
+  </section>
   <section id="order-view" class="detail" hidden>
-    <h1>Orders</h1>
+    <h1 id="orders-heading" tabindex="-1">Orders</h1>
     <p class="detail-intro">Orders placed from this browser tab.</p>
     <div class="card" id="orders-empty">
       <h2>No orders yet</h2>
@@ -276,19 +289,44 @@
 
   renderReceipts();
 
+  let confirmationTimer;
+
+  function exitConfirmation() {
+    if (location.hash === "#payment-success") location.replace("#orders");
+  }
+
+  document.querySelector("#view-orders").addEventListener("click", (event) => {
+    event.preventDefault();
+    exitConfirmation();
+  });
+
   function openView() {
+    clearTimeout(confirmationTimer);
     const requested = location.hash;
     const menu = [...document.querySelectorAll(".menu a")];
     const current = menu.find((link) => link.hash === requested) ?? menu[0];
-    const view = current.hash.slice(1);
-    document.querySelector("main").dataset.view = view;
+    const confirmed = requested === "#payment-success" && receipts.length > 0;
+    const view = confirmed ? "payment-success" : current.hash.slice(1);
+    const main = document.querySelector("main");
+    const previous = main.dataset.view;
+    main.dataset.view = view;
     document.querySelector(".intro").hidden = view !== "catalog";
     document.querySelector("#cart-view").hidden = view !== "cart";
     catalog.hidden = view !== "catalog";
     document.querySelector("#payment-view").hidden = view !== "payments";
     document.querySelector("#order-view").hidden = view !== "orders";
+    document.querySelector("#checkout-result").hidden = !confirmed;
+    if (confirmed) {
+      const receipt = receipts[0];
+      document.querySelector("#confirmation-order").textContent =
+        orderLabel(receipt) + " · " + currency.format(receipt.totalCents / 100);
+      document.querySelector("#confirmation-heading").focus();
+      confirmationTimer = setTimeout(exitConfirmation, 4000);
+    } else if (previous === "payment-success" && view === "orders") {
+      document.querySelector("#orders-heading").focus();
+    }
     menu.forEach((link) => {
-      if (link === current) link.setAttribute("aria-current", "page");
+      if (!confirmed && link === current) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
     });
   }
@@ -366,6 +404,7 @@
       message.textContent = error.message;
       catalogMessage.textContent = error.message;
     } finally {
+      order.textContent = "Proceed to payment";
       showCart();
       if (restoreFocus && !document.querySelector("#cart-view").hidden && document.activeElement === document.body) {
         const buttons = [...cartItems.querySelectorAll("button:not(:disabled)")];
@@ -395,14 +434,13 @@
   }
 
   order.addEventListener("click", () => changeCart(async () => {
+    order.textContent = "Processing payment…";
     const response = await request("/orders", "POST");
     const receipt = await response.json();
     for (const item of receipt.items) {
       item.title = books.find(({id}) => id === item.bookId)?.title ?? item.bookId;
     }
     receipts.unshift(receipt);
-    message.dataset.error = "false";
-    message.textContent = orderLabel(receipt) + " placed.";
     renderReceipts();
     try {
       sessionStorage.setItem(receiptKey, JSON.stringify(receipts));
@@ -410,7 +448,8 @@
       // The confirmation remains visible in the current page.
     }
     selected = [];
-    selected = await readCart();
+    if (location.hash === "#cart") location.hash = "payment-success";
+    selected = await readCart().catch(() => selected);
   }));
 
   async function load() {
