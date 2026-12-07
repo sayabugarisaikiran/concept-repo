@@ -75,12 +75,9 @@ public final class Service {
         switch (exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath()) {
             case "GET /health" -> reply(exchange, 200, "text/plain", "UP");
 
-            case "GET /" -> {
-                try (var page = Service.class.getResourceAsStream("/index.html")) {
-                    if (page == null) throw new IOException("Missing welcome page");
-                    reply(exchange, 200, "text/html", new String(page.readAllBytes(), UTF_8));
-                }
-            }
+            case "GET /" -> servePage(exchange, "/index.html");
+            case "GET /maven" -> servePage(exchange, "/maven.html");
+            case "GET /maven/reports" -> reply(exchange, 200, "application/json", MavenReports.read());
             case "GET /products" -> reply(exchange, 200, "application/json",
                     Arrays.stream(CATALOG).map(Book::json).collect(Collectors.joining(",", "[", "]")));
             case "GET /price" -> {
@@ -110,6 +107,13 @@ public final class Service {
                 }
                 reply(exchange, 404, "text/plain", "Route not found");
             }
+        }
+    }
+
+    private static void servePage(HttpExchange exchange, String resource) throws IOException {
+        try (var page = Service.class.getResourceAsStream(resource)) {
+            if (page == null) throw new IOException("Missing page: " + resource);
+            reply(exchange, 200, "text/html", new String(page.readAllBytes(), UTF_8));
         }
     }
 

@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maven test dashboard · Campus Bookstore</title>
+<style>
+  :root { color-scheme: light; background: #f1f4eb; color: #182e28; font: 15px/1.5 system-ui,sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  [hidden] { display: none !important; }
+  header { background: #123430; color: #fffdf5; }
+  main, .bar { width: min(100% - 2rem, 70rem); margin-inline: auto; }
+  .bar { display: flex; align-items: center; justify-content: space-between; min-height: 3.8rem; gap: 1rem; }
+  header a { color: #fffdf5; text-underline-offset: .18em; }
+  main { padding-block: 2.4rem 4rem; }
+  h1, h2, p { margin: 0; }
+  h1, h2 { font-family: Georgia,serif; line-height: 1.12; }
+  h1 { font-size: clamp(2.1rem, 6vw, 4rem); letter-spacing: -.045em; }
+  h2 { font-size: clamp(1.25rem, 3vw, 1.65rem); }
+  .intro, .section-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .65rem 1rem; }
+  .intro p, .section-head p, .muted { color: #485e54; }
+  .intro p, .section-head p { margin-top: .35rem; }
+  button { border: 0; border-radius: .45rem; padding: .6rem .85rem; background: #164b40; color: #fff; font: inherit; font-weight: 650; cursor: pointer; }
+  button:focus-visible, a:focus-visible { outline: 2px solid #ae5629; outline-offset: 3px; }
+  .state { margin-top: .6rem; color: #485e54; font-size: .88rem; }
+  .panel { margin-top: 1.2rem; padding: clamp(1rem, 3vw, 1.5rem); background: #fffdf6; border: 1px solid #d8decf; border-radius: .85rem; }
+  code { font: .88rem/1.45 ui-monospace,monospace; overflow-wrap: anywhere; }
+  .command { display: block; margin-top: .8rem; padding: .6rem .75rem; background: #eaf0e4; border-radius: .35rem; }
+  .counts { font-weight: 650; font-variant-numeric: tabular-nums; }
+  .empty { padding-top: .9rem; color: #485e54; }
+  .table-wrap { overflow-x: auto; margin-top: .9rem; }
+  table { width: 100%; text-align: left; border-collapse: collapse; }
+  th, td { padding: .55rem .6rem; border-bottom: 1px solid #e4e7db; vertical-align: top; }
+  th { color: #485e54; font-size: .85rem; }
+  td { font-size: .91rem; }
+  th:first-child, td:first-child { padding-inline-start: 0; }
+  td:nth-child(2) { overflow-wrap: anywhere; }
+  .suite { display: block; color: #485e54; font-size: .78rem; }
+  .badge { display: inline-block; border-radius: 2rem; padding: .13rem .55rem; color: #3a5048; background: #e9ede3; font-weight: 650; white-space: nowrap; }
+  .badge[data-status="Passed"] { background: #e0eedb; color: #1a5239; }
+  .badge[data-status="Failed"] { background: #f5e0d7; color: #803721; }
+  .failure { display: block; max-width: 64ch; color: #803721; margin-top: .25rem; }
+  #notices:empty { display: none; }
+  #notices { color: #803721; margin-top: .7rem; }
+</style>
+</head>
+<body>
+<header><div class="bar"><strong>Campus Bookstore</strong><a href="/">Back to bookstore</a></div></header>
+<main>
+  <div class="intro">
+    <div><h1>Maven test dashboard</h1><p>Results from the latest Surefire and Failsafe XML reports on this lab machine.</p></div>
+    <button type="button" id="refresh">Refresh reports</button>
+  </div>
+  <p class="state" id="refreshed" role="status">Reading test reports…</p>
+  <p id="notices" role="status"></p>
+  <section class="panel" id="unit">
+    <div class="section-head">
+      <div><h2>Unit tests</h2><p>Surefire · Cart rules and payment amounts</p></div>
+      <span class="counts"></span>
+    </div>
+    <code class="command">mvn -f cart/pom.xml clean package<br>mvn -f payment/pom.xml clean package</code>
+    <p class="empty">No unit reports found. Run the commands from the bookstore folder.</p>
+    <div class="table-wrap" hidden>
+      <table aria-label="Unit test reports"><thead><tr><th scope="col">Service</th><th scope="col">Test</th><th scope="col">Result</th><th scope="col">Time</th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+  <section class="panel" id="integration">
+    <div class="section-head">
+      <div><h2>Integration tests</h2><p>Failsafe · Live HTTP requests across the bookstore services</p></div>
+      <span class="counts"></span>
+    </div>
+    <code class="command">mvn -f orders/pom.xml -Plive-tests verify</code>
+    <p class="empty">No integration reports found. Start all four services and run the command with an empty cart.</p>
+    <div class="table-wrap" hidden>
+      <table aria-label="Integration test reports"><thead><tr><th scope="col">Service</th><th scope="col">Test</th><th scope="col">Result</th><th scope="col">Time</th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+</main>
+<script>
+  const refresh = document.querySelector("#refresh");
+  const refreshed = document.querySelector("#refreshed");
+  const notices = document.querySelector("#notices");
+  let pending = false;
+  let lastReport = "";
+
+  function showResults(id, cases) {
+    const section = document.getElementById(id);
+    let passed = 0;
+    let failed = 0;
+    const rows = [];
+    for (const test of cases) {
+      const row = document.createElement("tr");
+      row.insertCell().textContent = test.service;
+
+      const details = row.insertCell();
+      details.append(test.test);
+      const suite = document.createElement("span");
+      suite.className = "suite";
+      suite.textContent = test.suite.split(".").at(-1) + " · " + new Date(test.modified).toLocaleString();
+      details.append(suite);
+      if (test.message && test.status === "Failed") {
+        const failure = document.createElement("span");
+        failure.className = "failure";
+        failure.textContent = test.message;
+        details.append(failure);
+      }
+
+      const badge = document.createElement("span");
+      badge.className = "badge";
+      badge.dataset.status = test.status;
+      badge.textContent = test.status;
+      row.insertCell().append(badge);
+      row.insertCell().textContent = test.seconds ? test.seconds + " s" : "—";
+      passed += Number(test.status === "Passed");
+      failed += Number(test.status === "Failed");
+      rows.push(row);
+    }
+    section.querySelector("tbody").replaceChildren(...rows);
+    section.querySelector(".table-wrap").hidden = rows.length === 0;
+    section.querySelector(".empty").hidden = rows.length > 0;
+    section.querySelector(".counts").textContent =
+      passed + " passed · " + failed + " failed · " + (rows.length - passed - failed) + " skipped";
+  }
+
+  async function loadReports(manual = false) {
+    if (pending) return;
+    pending = true;
+    try {
+      const response = await fetch("/maven/reports");
+      if (!response.ok) throw new Error("Could not load Maven reports.");
+      const raw = await response.text();
+      if (raw !== lastReport || manual) {
+        const reports = JSON.parse(raw);
+        showResults("unit", reports.unit);
+        showResults("integration", reports.integration);
+        notices.textContent = reports.notices.join(" ");
+        lastReport = raw;
+        refreshed.textContent = "Reports checked at " + new Date().toLocaleTimeString() + " · refreshes every 4 seconds";
+      }
+    } catch {
+      lastReport = "";
+      refreshed.textContent = "Could not load the reports. Check that Products is running, then retry.";
+    } finally {
+      pending = false;
+    }
+  }
+
+  refresh.addEventListener("click", () => loadReports(true));
+  loadReports();
+  setInterval(loadReports, 4000);
+</script>
+</body>
+</html>

@@ -103,6 +103,7 @@
       <a href="#cart">Cart <span class="count" id="cart-count" aria-label="0 books">0</span></a>
       <a href="#payments">Payments</a>
       <a href="#orders">Orders</a>
+      <a href="/maven">Maven lab</a>
     </nav>
   </div>
 </header>
@@ -303,7 +304,7 @@
   function openView() {
     clearTimeout(confirmationTimer);
     const requested = location.hash;
-    const menu = [...document.querySelectorAll(".menu a")];
+    const menu = [...document.querySelectorAll('.menu a[href^="#"]')];
     const current = menu.find((link) => link.hash === requested) ?? menu[0];
     const confirmed = requested === "#payment-success" && receipts.length > 0;
     const view = confirmed ? "payment-success" : current.hash.slice(1);

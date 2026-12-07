@@ -33,7 +33,7 @@ public final class Service {
 
             case "POST /payments" -> {
                 String amount = new String(exchange.getRequestBody().readNBytes(11), UTF_8);
-                if (!amount.matches("[1-9][0-9]{0,8}")) {
+                if (!isValidAmount(amount)) {
                     reply(exchange, 400, "text/plain", "Expected a positive amount in cents.");
                     return;
                 }
@@ -41,6 +41,10 @@ public final class Service {
             }
             default -> reply(exchange, 404, "text/plain", "Route not found");
         }
+    }
+
+    static boolean isValidAmount(String amount) {
+        return amount.matches("[1-9][0-9]{0,8}");
     }
 
     private static void reply(HttpExchange exchange, int status, String type, String body) throws IOException {
