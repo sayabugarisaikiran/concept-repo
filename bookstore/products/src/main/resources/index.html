@@ -123,7 +123,7 @@
     </article>
   </template>
   <section class="detail" id="cart-view" hidden>
-    <h1>Shopping cart</h1>
+    <h1 id="cart-heading" tabindex="-1">Shopping cart</h1>
     <div class="card checkout">
       <p id="cart-summary">Checking cart…</p>
       <div class="cart-column-labels" id="cart-column-labels" hidden><span>Book</span><span>Price</span></div>
@@ -324,6 +324,8 @@
       confirmationTimer = setTimeout(exitConfirmation, 4000);
     } else if (previous === "payment-success" && view === "orders") {
       document.querySelector("#orders-heading").focus();
+    } else if (previous === "catalog" && view === "cart") {
+      document.querySelector("#cart-heading").focus();
     }
     menu.forEach((link) => {
       if (!confirmed && link === current) link.setAttribute("aria-current", "page");
@@ -358,7 +360,9 @@
     cart.textContent = quantity === 0 ? "Your cart is empty." : quantity === 1 ? "1 book" : quantity + " books";
     document.querySelector("#checkout-controls").hidden = quantity === 0;
     document.querySelector("#cart-column-labels").hidden = quantity === 0;
-    document.querySelector("#browse-books").hidden = quantity > 0;
+    const browseBooks = document.querySelector("#browse-books");
+    browseBooks.hidden = false;
+    browseBooks.textContent = quantity > 0 ? "Continue shopping" : "Browse the catalog";
     document.querySelector("#cart-total").textContent = "Subtotal " + currency.format(total / 100);
     order.disabled = quantity === 0;
     catalog.querySelectorAll("button").forEach((button) => button.disabled = false);
@@ -427,7 +431,9 @@
       button.setAttribute("aria-label", "Select " + book.title + " for the cart");
       button.addEventListener("click", () => changeCart(async () => {
         selected = await readCart("POST", book.id);
-        catalogMessage.textContent = book.title + " added to cart.";
+        message.dataset.error = "false";
+        message.textContent = book.title + " added to cart.";
+        if (document.querySelector("main").dataset.view === "catalog") location.hash = "cart";
       }));
       catalog.append(item);
     }
